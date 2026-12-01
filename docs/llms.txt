@@ -1,0 +1,173 @@
+# statyx
+
+> Tiny, zero-dependency, compile-time-safe state machine library for component and async UI state (with a React adapter).
+
+Note: Spelled with a `y` (`statyx`), not `statix`.
+
+## Installation
+
+```bash
+npm install statyx
+# React >=18 is an optional peer dependency for `statyx/react`
+```
+
+## Public API
+
+1. `machine(config)` / `machine<StateUnion>()(config)` — from `"statyx"`
+   - `config`: `{ initial, states }`
+   - `initial`: initial raw state object `{ status: "...", ...data }`
+   - `states`: map of `status -> { transitionName: (currentState, ...args) => nextRawState }`
+   - Every state is a discriminated union keyed on `status`. Each state snapshot exposes only the transitions valid for its `status`, bound as methods returning `void`.
+   - Returning an unknown `status` (not in `states`) or calling a transition on the wrong `status` is a compile-time TypeScript error.
+   - **Inference vs explicit generic**:
+     - Use `machine(config)` when payloads live in `initial` or don't cross multiple unannotated callbacks. Use `as const` on `status` inside 0-argument transitions (e.g. `() => ({ status: "shipping" as const })`).
+     - Use `machine<StateUnion>()(config)` (curried) whenever later transitions read payload fields introduced by earlier transitions (e.g. `payment` reading `s.address` set by `shipping`). No `as const` or inline parameter annotations needed inside `states`.
+2. `asyncState(fn)` — from `"statyx"`
+   - Wraps `fn: (...args: TArgs) => Promise<TData>` into a machine with 4 states:
+     - `idle`: `{ status: "idle", run: (...args: TArgs) => void }`
+     - `loading`: `{ status: "loading" }` (no public transitions)
+     - `success`: `{ status: "success", data: TData, run: (...args: TArgs) => void, reset: () => void }`
+     - `error`: `{ status: "error", error: unknown, retry: () => void, reset: () => void }`
+   - Stale responses are automatically ignored if `run` or `reset` is called again before an earlier request settles.
+   - Rejections and synchronous throws become `{ status: "error" }` and never throw unhandled rejections.
+3. `.create()` — method on any machine returned by `machine()` or `asyncState()`
+   - Returns a running `MachineInstance<TState>` with:
+     - `readonly state: TState` (referentially stable between transitions)
+     - `subscribe(listener: (state: TState) => void): () => void` (returns unsubscribe function)
+4. `useMachine(m)` — from `"statyx/react"`
+   - Concurrent-safe React hook (`useSyncExternalStore`).
+   - Accepts either a machine definition (creates an isolated per-component instance) or a `MachineInstance` from `.create()` (shares external state across components).
+
+---
+
+## Examples
+
+### 1. Multi-step Checkout Machine with React
+
+```tsx
+import { useState } from "react";
+import { machine } from "statyx";
+import { useMachine } from "statyx/react";
+
+type Address = { street: string; city: string };
+type Card = { last4: string };
+
+type CheckoutState =
+  | { status: "cart" }
+  | { status: "shipping" }
+  | { status: "payment"; address: Address }
+  | { status: "done"; address: Address };
+
+const checkout = machine<CheckoutState>()({
+  initial: { status: "cart" },
+  states: {
+    cart: {
+      next: () => ({ status: "shipping" }),
+    },
+    shipping: {
+      back: () => ({ status: "cart" }),
+      next: (_, address: Address) => ({ status: "payment", address }),
+    },
+    payment: {
+      back: () => ({ status: "shipping" }),
+      pay: (s, _card: Card) => ({ status: "done", address: s.address }),
+    },
+    done: {},
+  },
+});
+
+export function CheckoutFlow() {
+  const s = useMachine(checkout);
+  const [street, setStreet] = useState("221B Baker St");
+  const [city, setCity] = useState("London");
+
+  switch (s.status) {
+    case "cart":
+      return <button onClick={s.next}>Continue to Shipping</button>;
+    case "shipping":
+      return (
+        <div>
+          <input value={street} onChange={(e) => setStreet(e.target.value)} />
+          <input value={city} onChange={(e) => setCity(e.target.value)} />
+          <button onClick={s.back}>Back</button>
+          <button onClick={() => s.next({ street, city })}>Continue to Payment</button>
+        </div>
+      );
+    case "payment":
+      return (
+        <div>
+          <p>Ship to: {s.address.street}, {s.address.city}</p>
+          <button onClick={s.back}>Back</button>
+          <button onClick={() => s.pay({ last4: "4242" })}>Pay</button>
+        </div>
+      );
+    case "done":
+      return <p>Order confirmed for {s.address.street}, {s.address.city}</p>;
+  }
+}
+```
+
+### 2. Async Data Fetching with React
+
+```tsx
+import { asyncState } from "statyx";
+import { useMachine } from "statyx/react";
+
+type User = { id: string; name: string };
+const userMachine = asyncState(async (id: string): Promise<User> => {
+  const res = await fetch(`/api/users/${id}`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+});
+
+export function Profile({ id }: { id: string }) {
+  const s = useMachine(userMachine);
+
+  switch (s.status) {
+    case "idle":
+      return <button onClick={() => s.run(id)}>Load</button>;
+    case "loading":
+      return <span>Loading...</span>;
+    case "success":
+      return (
+        <div>
+          <span>{s.data.name}</span>
+          <button onClick={() => s.run(id)}>Reload</button>
+          <button onClick={s.reset}>Reset</button>
+        </div>
+      );
+    case "error":
+      return (
+        <div>
+          <span>Failed</span>
+          <button onClick={s.retry}>Retry</button>
+          <button onClick={s.reset}>Reset</button>
+        </div>
+      );
+  }
+}
+```
+
+### 3. Vanilla TypeScript (No React)
+
+```ts
+import { machine } from "statyx";
+
+const toggle = machine({
+  initial: { status: "off", flips: 0 },
+  states: {
+    off: { flip: (s) => ({ status: "on" as const, flips: s.flips + 1 }) },
+    on: { flip: (s) => ({ status: "off" as const, flips: s.flips + 1 }) },
+  },
+});
+
+const instance = toggle.create();
+const unsubscribe = instance.subscribe((state) => {
+  console.log(state.status, state.flips);
+});
+
+if (instance.state.status === "off") {
+  instance.state.flip(); // -> { status: "on", flips: 1, flip: ... }
+}
+unsubscribe();
+```

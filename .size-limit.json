@@ -1,0 +1,15 @@
+[
+  {
+    "name": "statyx (core + async)",
+    "path": "dist/index.js",
+    "limit": "1 KB",
+    "gzip": true
+  },
+  {
+    "name": "statyx/react",
+    "path": "dist/react/index.js",
+    "limit": "0.5 KB",
+    "gzip": true,
+    "ignore": ["react"]
+  }
+]

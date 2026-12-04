@@ -1,31 +1,14 @@
-import type { Listener, MachineInstance, Unsubscribe } from "./types.js";
+import type { Listener } from "./types.js";
 
-export function createStore<TState>(initial: TState): {
-  readonly instance: MachineInstance<TState>;
-  set(next: TState): void;
-} {
-  const listeners = new Set<Listener<TState>>();
-  let current = initial;
-
-  return {
-    instance: {
-      get state() {
-        return current;
-      },
-      subscribe(listener: Listener<TState>): Unsubscribe {
-        listeners.add(listener);
-        return () => {
-          listeners.delete(listener);
-        };
-      },
-    },
-    set(next: TState) {
-      current = next;
-      if (listeners.size > 0) {
-        for (const listener of [...listeners]) {
-          listener(current);
-        }
-      }
-    },
-  };
+export function notify<TState>(listeners: Set<Listener<TState>>, state: TState): void {
+  const size = listeners.size;
+  if (size === 0) return;
+  if (size === 1) {
+    const only = listeners.values().next().value;
+    if (only) only(state);
+    return;
+  }
+  for (const listener of [...listeners]) {
+    listener(state);
+  }
 }

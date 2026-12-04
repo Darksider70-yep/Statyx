@@ -1,12 +1,14 @@
-import { createStore } from "./store.js";
+import { notify } from "./store.js";
 import type {
   AnyRawState,
   BoundStateUnion,
   ExplicitBoundStateUnion,
   ExplicitStatesConfig,
+  Listener,
   Machine,
   MachineInstance,
   TransitionReturnStates,
+  Unsubscribe,
   ValidatedStates,
 } from "./types.js";
 
@@ -14,6 +16,10 @@ type AnyTransition = (state: never, ...args: never[]) => AnyRawState;
 type RuntimeConfig = {
   readonly initial: AnyRawState;
   readonly states: Record<string, Record<string, AnyTransition>>;
+};
+type CompiledState = {
+  readonly keys: readonly string[];
+  readonly fns: readonly (AnyTransition | undefined)[];
 };
 
 export function machine<TState extends AnyRawState>(): <
@@ -46,22 +52,38 @@ export function machine(config?: RuntimeConfig): unknown {
   }
 
   const { initial, states } = config;
+  const compiled: Record<string, CompiledState> = Object.create(null);
+
+  for (const status of Object.keys(states)) {
+    const transitions = states[status];
+    if (transitions) {
+      const keys = Object.keys(transitions);
+      compiled[status] = {
+        keys,
+        fns: keys.map((key) => transitions[key]),
+      };
+    }
+  }
 
   return {
     create(): MachineInstance<AnyRawState> {
-      const store = createStore(buildState(initial));
+      const listeners = new Set<Listener<AnyRawState>>();
+      let current = buildState(initial);
 
       function buildState(raw: AnyRawState): AnyRawState {
-        const transitions = states[raw.status];
+        const entry = compiled[raw.status];
         const snapshot: Record<string, unknown> = { ...raw };
 
-        if (transitions) {
-          for (const key of Object.keys(transitions)) {
-            const fn = transitions[key];
-            if (fn) {
+        if (entry) {
+          const { keys, fns } = entry;
+          for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const fn = fns[i];
+            if (key && fn) {
               snapshot[key] = (...args: never[]) => {
-                if (store.instance.state !== snapshot) return;
-                store.set(buildState(fn(raw as never, ...args)));
+                if (current !== snapshot) return;
+                current = buildState(fn(raw as never, ...args));
+                notify(listeners, current);
               };
             }
           }
@@ -70,7 +92,17 @@ export function machine(config?: RuntimeConfig): unknown {
         return snapshot as AnyRawState;
       }
 
-      return store.instance;
+      return {
+        get state() {
+          return current;
+        },
+        subscribe(listener: Listener<AnyRawState>): Unsubscribe {
+          listeners.add(listener);
+          return () => {
+            listeners.delete(listener);
+          };
+        },
+      };
     },
   };
 }

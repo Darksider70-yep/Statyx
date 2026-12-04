@@ -160,7 +160,7 @@ export function App() {
           <input value={userId} onChange={(e) => setUserId(e.target.value)} />
         </label>
         <div style={{ marginTop: "0.5rem" }}>
-          <Profile id={userId} />
+          <Profile key={userId} id={userId} />
         </div>
       </section>
     </main>

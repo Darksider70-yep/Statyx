@@ -44,10 +44,7 @@
       }
     }
   },
-  "files": [
-    "dist",
-    "docs/llms.txt"
-  ],
+  "files": ["dist", "docs/llms.txt"],
   "packageManager": "pnpm@12.25.1",
   "scripts": {
     "build": "tsup",

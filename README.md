@@ -43,7 +43,16 @@ function Profile({ id }: { id: string }) {
 }
 ```
 
-`asyncState` ignores stale responses automatically if `run` or `reset` is called again while loading, and catches rejections and synchronous throws into the `error` state so nothing throws unhandled.
+`asyncState` ignores stale responses automatically if `run` or `reset` is called again while loading, and catches rejections and synchronous throws into the `error` state so nothing throws unhandled. Pass `{ signal: true }` as the second argument to receive a trailing `AbortSignal` that aborts superseded requests automatically:
+
+```ts
+const search = asyncState(
+  (q: string, signal: AbortSignal) => fetch(`/api/search?q=${q}`, { signal }).then((r) => r.json()),
+  { signal: true },
+);
+```
+
+> **Tip:** In React, key components by changing entity IDs (`<Profile key={id} id={id} />`) to reset local machine state cleanly when props change, and use `useMachine(sharedInstance, (s) => s.status)` when you only want re-renders for a specific slice.
 
 ## Custom State Machine
 
@@ -120,8 +129,8 @@ unsubscribe();
 
 | Entry point | Exports | Min + Gzip | Budget |
 | --- | --- | --- | --- |
-| `statyx` | `machine`, `asyncState` | 619 B | < 1 KB |
-| `statyx/react` | `useMachine` | 304 B | < 0.5 KB |
+| `statyx` | `machine`, `asyncState` | 711 B | < 1 KB |
+| `statyx/react` | `useMachine` | 415 B | < 0.5 KB |
 
 ## License
 

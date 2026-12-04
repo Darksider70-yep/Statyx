@@ -53,11 +53,13 @@ export function asyncState<TArgs extends unknown[], TData>(
   options?: { readonly signal?: false },
 ): Machine<AsyncState<TArgs, TData>>;
 
-export function asyncState<TData>(
-  fn: (...args: never[]) => Promise<TData>,
+export function asyncState<TArgs extends unknown[], TData>(
+  fn:
+    | ((...args: [...TArgs, signal: AbortSignal]) => Promise<TData>)
+    | ((...args: TArgs) => Promise<TData>),
   options?: { readonly signal?: boolean },
-): Machine<AsyncState<unknown[], TData>> {
-  type State = AsyncState<unknown[], TData>;
+): Machine<AsyncState<TArgs, TData>> {
+  type State = AsyncState<TArgs, TData>;
   const withSignal = options?.signal === true;
   const invoke = fn as (...args: unknown[]) => Promise<TData>;
 
@@ -65,7 +67,7 @@ export function asyncState<TData>(
     create(): MachineInstance<State> {
       const listeners = new Set<Listener<State>>();
       let requestId = 0;
-      let lastArgs: unknown[] | undefined;
+      let lastArgs: TArgs | undefined;
       let controller: AbortController | undefined;
 
       const set = (next: State) => {
@@ -85,13 +87,13 @@ export function asyncState<TData>(
         set({ status: "idle", run });
       };
 
-      const run = (...args: unknown[]) => {
+      const run = (...args: TArgs) => {
         const id = ++requestId;
         lastArgs = args;
         abort();
         set({ status: "loading" });
 
-        let callArgs = args;
+        let callArgs: unknown[] = args;
         if (withSignal) {
           controller = new AbortController();
           callArgs = [...args, controller.signal];

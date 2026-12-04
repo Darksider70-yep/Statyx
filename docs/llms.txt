@@ -22,21 +22,25 @@ npm install statyx
    - **Inference vs explicit generic**:
      - Use `machine(config)` when payloads live in `initial` or don't cross multiple unannotated callbacks. Use `as const` on `status` inside 0-argument transitions (e.g. `() => ({ status: "shipping" as const })`).
      - Use `machine<StateUnion>()(config)` (curried) whenever later transitions read payload fields introduced by earlier transitions (e.g. `payment` reading `s.address` set by `shipping`). No `as const` or inline parameter annotations needed inside `states`.
-2. `asyncState(fn)` — from `"statyx"`
+2. `asyncState(fn, options?)` — from `"statyx"`
    - Wraps `fn: (...args: TArgs) => Promise<TData>` into a machine with 4 states:
      - `idle`: `{ status: "idle", run: (...args: TArgs) => void }`
      - `loading`: `{ status: "loading" }` (no public transitions)
      - `success`: `{ status: "success", data: TData, run: (...args: TArgs) => void, reset: () => void }`
      - `error`: `{ status: "error", error: unknown, retry: () => void, reset: () => void }`
+   - Pass `{ signal: true }` to inject a trailing `AbortSignal` into `fn(...args, signal)` (omitted from `s.run(...args)`) and automatically abort superseded requests on `run()` or `reset()`.
    - Stale responses are automatically ignored if `run` or `reset` is called again before an earlier request settles.
    - Rejections and synchronous throws become `{ status: "error" }` and never throw unhandled rejections.
-3. `.create()` — method on any machine returned by `machine()` or `asyncState()`
+3. `.create(initialOverride?)` — method on any machine returned by `machine()` or `asyncState()`
+   - `machine()` accepts an optional `initialOverride` raw state to seed a starting state (e.g. for edit mode, tests, or SSR).
    - Returns a running `MachineInstance<TState>` with:
      - `readonly state: TState` (referentially stable between transitions)
      - `subscribe(listener: (state: TState) => void): () => void` (returns unsubscribe function)
-4. `useMachine(m)` — from `"statyx/react"`
+4. `useMachine(m, selector?, isEqual?)` — from `"statyx/react"`
    - Concurrent-safe React hook (`useSyncExternalStore`).
    - Accepts either a machine definition (creates an isolated per-component instance) or a `MachineInstance` from `.create()` (shares external state across components).
+   - Optional `selector` (with optional `isEqual`, default `Object.is`) skips re-renders when the selected slice hasn't changed.
+   - Tip: key React components (`<Profile key={id} id={id} />`) to reset local machine state when props change.
 
 ---
 

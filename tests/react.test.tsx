@@ -127,4 +127,27 @@ describe("useMachine()", () => {
     });
     expect(screen.getByTestId("shared").textContent).toBe("1");
   });
+
+  it("switches instances cleanly and unsubscribes on unmount", () => {
+    const first = counterMachine.create();
+    const second = counterMachine.create();
+    act(() => {
+      if (second.state.status === "active") second.state.inc();
+    });
+
+    function Viewer({ inst }: { inst: typeof first }) {
+      const s = useMachine(inst);
+      return <span data-testid="val">{s.count}</span>;
+    }
+
+    const { rerender, unmount } = render(<Viewer inst={first} />);
+    expect(screen.getByTestId("val").textContent).toBe("0");
+
+    rerender(<Viewer inst={second} />);
+    expect(screen.getByTestId("val").textContent).toBe("1");
+
+    unmount();
+    if (second.state.status === "active") second.state.inc();
+    expect(second.state.count).toBe(2);
+  });
 });

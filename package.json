@@ -45,11 +45,12 @@
     }
   },
   "files": ["dist", "docs/llms.txt"],
+  "packageManager": "pnpm@12.25.1",
   "scripts": {
     "build": "tsup",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
-    "typecheck": "tsc --noEmit && vitest run --typecheck.only",
+    "typecheck": "tsc --noEmit && vitest run --typecheck.enabled --typecheck.only",
     "test": "vitest run",
     "test:watch": "vitest",
     "size": "size-limit",

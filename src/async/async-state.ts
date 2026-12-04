@@ -1,4 +1,5 @@
-import type { Listener, Machine, MachineInstance, Unsubscribe } from "../core/types.js";
+import { createStore } from "../core/store.js";
+import type { Machine, MachineInstance } from "../core/types.js";
 
 export type AsyncState<TArgs extends unknown[], TData> =
   | {
@@ -28,43 +29,36 @@ export function asyncState<TArgs extends unknown[], TData>(
 
   return {
     create(): MachineInstance<State> {
-      const listeners = new Set<Listener<State>>();
       let requestId = 0;
       let lastArgs: TArgs | undefined;
 
-      const set = (next: State) => {
-        current = next;
-        for (const listener of [...listeners]) {
-          listener(current);
-        }
-      };
-
       const reset = () => {
         requestId++;
-        set({ status: "idle", run });
+        lastArgs = undefined;
+        store.set({ status: "idle", run });
       };
 
       const run = (...args: TArgs) => {
         const id = ++requestId;
         lastArgs = args;
-        set({ status: "loading" });
+        store.set({ status: "loading" });
 
         try {
           Promise.resolve(fn(...args)).then(
             (data) => {
               if (id === requestId) {
-                set({ status: "success", data, run, reset });
+                store.set({ status: "success", data, run, reset });
               }
             },
             (error: unknown) => {
               if (id === requestId) {
-                set({ status: "error", error, retry, reset });
+                store.set({ status: "error", error, retry, reset });
               }
             },
           );
         } catch (error: unknown) {
           if (id === requestId) {
-            set({ status: "error", error, retry, reset });
+            store.set({ status: "error", error, retry, reset });
           }
         }
       };
@@ -75,19 +69,8 @@ export function asyncState<TArgs extends unknown[], TData>(
         }
       };
 
-      let current: State = { status: "idle", run };
-
-      return {
-        get state() {
-          return current;
-        },
-        subscribe(listener: Listener<State>): Unsubscribe {
-          listeners.add(listener);
-          return () => {
-            listeners.delete(listener);
-          };
-        },
-      };
+      const store = createStore<State>({ status: "idle", run });
+      return store.instance;
     },
   };
 }

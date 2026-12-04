@@ -17,14 +17,14 @@ export type AnyRawState<S extends string = string> = {
 
 type ExtractArgs<TFn> = TFn extends (state: never, ...args: infer TArgs) => unknown ? TArgs : never;
 
-// Collect all raw state shapes returned by any transition in TStates, plus TInitial.
 export type TransitionReturnStates<TStates> = {
   [K in keyof TStates]: {
-    [A in keyof TStates[K]]: TStates[K][A] extends (state: never, ...args: never[]) => infer TReturn
+    [A in keyof TStates[K]]: TStates[K][A] extends (
+      state: never,
+      ...args: infer _A
+    ) => infer TReturn
       ? TReturn
-      : TStates[K][A] extends (state: never, ...args: infer _A) => infer TReturn
-        ? TReturn
-        : never;
+      : never;
   }[keyof TStates[K]];
 }[keyof TStates];
 
@@ -79,7 +79,7 @@ export type ExplicitStatesConfig<
   TStates extends Record<TState["status"], Record<string, unknown>>,
 > = {
   [K in TState["status"]]: {
-    [A in keyof TStates[K]]: TStates[K][A] extends (state: never, ...args: infer TArgs) => infer _R
+    [A in keyof TStates[K]]: TStates[K][A] extends (state: never, ...args: infer TArgs) => unknown
       ? (state: Extract<TState, { readonly status: K }>, ...args: TArgs) => TState
       : never;
   };

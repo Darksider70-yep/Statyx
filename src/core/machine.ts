@@ -1,13 +1,12 @@
+import { createStore } from "./store.js";
 import type {
   AnyRawState,
   BoundStateUnion,
   ExplicitBoundStateUnion,
   ExplicitStatesConfig,
-  Listener,
   Machine,
   MachineInstance,
   TransitionReturnStates,
-  Unsubscribe,
   ValidatedStates,
 } from "./types.js";
 
@@ -50,24 +49,19 @@ export function machine(config?: RuntimeConfig): unknown {
 
   return {
     create(): MachineInstance<AnyRawState> {
-      const listeners = new Set<Listener<AnyRawState>>();
-      let current = buildState(initial);
+      const store = createStore(buildState(initial));
 
       function buildState(raw: AnyRawState): AnyRawState {
         const transitions = states[raw.status];
         const snapshot: Record<string, unknown> = { ...raw };
 
         if (transitions) {
-          for (const key in transitions) {
+          for (const key of Object.keys(transitions)) {
             const fn = transitions[key];
             if (fn) {
               snapshot[key] = (...args: never[]) => {
-                if (current !== snapshot) return;
-                const nextRaw = fn(raw as never, ...args);
-                current = buildState(nextRaw);
-                for (const listener of [...listeners]) {
-                  listener(current);
-                }
+                if (store.instance.state !== snapshot) return;
+                store.set(buildState(fn(raw as never, ...args)));
               };
             }
           }
@@ -76,17 +70,7 @@ export function machine(config?: RuntimeConfig): unknown {
         return snapshot as AnyRawState;
       }
 
-      return {
-        get state() {
-          return current;
-        },
-        subscribe(listener: Listener<AnyRawState>): Unsubscribe {
-          listeners.add(listener);
-          return () => {
-            listeners.delete(listener);
-          };
-        },
-      };
+      return store.instance;
     },
   };
 }

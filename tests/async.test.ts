@@ -170,4 +170,19 @@ describe("asyncState() runtime", () => {
     await Promise.resolve();
     expect(inst.state.status).toBe("idle");
   });
+
+  it("supports reset from async error state", async () => {
+    const m = asyncState(async () => {
+      throw new Error("boom");
+    });
+    const inst = m.create();
+
+    if (inst.state.status === "idle") inst.state.run();
+    await vi.waitFor(() => expect(inst.state.status).toBe("error"));
+
+    if (inst.state.status === "error") {
+      inst.state.reset();
+    }
+    expect(inst.state.status).toBe("idle");
+  });
 });

@@ -147,6 +147,14 @@ describe("machine() type safety", () => {
         active: {},
       },
     });
+
+    machine<{ status: "idle" } | { status: "active" }>()({
+      initial: { status: "idle" },
+      // @ts-expect-error "active" state definition is missing
+      states: {
+        idle: {},
+      },
+    });
   });
 
   test("deliberate negative expectTypeOf check cannot pass trivially", () => {

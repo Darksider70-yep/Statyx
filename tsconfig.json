@@ -16,10 +16,9 @@
     "declaration": true,
     "declarationMap": true,
     "noEmit": true,
-    "baseUrl": ".",
     "paths": {
-      "statyx": ["src/index.ts"],
-      "statyx/react": ["src/react/index.ts"]
+      "statyx": ["./src/index.ts"],
+      "statyx/react": ["./src/react/index.ts"]
     }
   },
   "include": ["src", "tests", "type-tests", "tsup.config.ts", "vitest.config.ts"]

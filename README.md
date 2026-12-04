@@ -120,8 +120,8 @@ unsubscribe();
 
 | Entry point | Exports | Min + Gzip | Budget |
 | --- | --- | --- | --- |
-| `statyx` | `machine`, `asyncState` | 407 B | < 1 KB |
-| `statyx/react` | `useMachine` | 258 B | < 0.5 KB |
+| `statyx` | `machine`, `asyncState` | 428 B | < 1 KB |
+| `statyx/react` | `useMachine` | 286 B | < 0.5 KB |
 
 ## License
 

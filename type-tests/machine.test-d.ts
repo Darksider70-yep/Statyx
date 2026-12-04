@@ -190,4 +190,34 @@ describe("machine() type safety", () => {
       s.inc("1");
     }
   });
+
+  test(".create(initialOverride) validates raw state shape", () => {
+    const checkout = machine<CheckoutState>()({
+      initial: { status: "cart" },
+      states: {
+        cart: { next: () => ({ status: "shipping" }) },
+        shipping: {
+          back: () => ({ status: "cart" }),
+          next: (_, address: Address) => ({ status: "payment", address }),
+        },
+        payment: {
+          back: () => ({ status: "shipping" }),
+          pay: (s, _card: Card) => ({ status: "done", address: s.address }),
+        },
+        done: {},
+      },
+    });
+
+    const seeded = checkout.create({
+      status: "payment",
+      address: { street: "1st", city: "NYC" },
+    });
+    expectTypeOf(seeded.state.status).toEqualTypeOf<"cart" | "shipping" | "payment" | "done">();
+
+    // @ts-expect-error address is required when seeding payment status
+    checkout.create({ status: "payment" });
+
+    // @ts-expect-error unknown status cannot be passed to create()
+    checkout.create({ status: "unknown" });
+  });
 });

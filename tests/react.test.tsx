@@ -150,4 +150,31 @@ describe("useMachine()", () => {
     if (second.state.status === "active") second.state.inc();
     expect(second.state.count).toBe(2);
   });
+
+  it("skips re-renders when useMachine selector returns an unchanged slice", () => {
+    const shared = counterMachine.create();
+    let renders = 0;
+
+    function StatusOnly() {
+      renders += 1;
+      const status = useMachine(shared, (s) => s.status);
+      return <span data-testid="status">{status}</span>;
+    }
+
+    render(<StatusOnly />);
+    expect(renders).toBe(1);
+    expect(screen.getByTestId("status").textContent).toBe("active");
+
+    act(() => {
+      if (shared.state.status === "active") shared.state.inc();
+    });
+    expect(shared.state.count).toBe(1);
+    expect(renders).toBe(1);
+
+    act(() => {
+      if (shared.state.status === "active") shared.state.lock();
+    });
+    expect(screen.getByTestId("status").textContent).toBe("locked");
+    expect(renders).toBe(2);
+  });
 });

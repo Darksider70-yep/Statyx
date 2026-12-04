@@ -44,7 +44,10 @@
       }
     }
   },
-  "files": ["dist", "docs/llms.txt"],
+  "files": [
+    "dist",
+    "docs/llms.txt"
+  ],
   "packageManager": "pnpm@12.25.1",
   "scripts": {
     "build": "tsup",
@@ -54,6 +57,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "size": "size-limit",
+    "publint": "publint",
     "changeset": "changeset",
     "version-packages": "changeset version"
   },
@@ -74,6 +78,7 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "jsdom": "^26.1.0",
+    "publint": "^0.3.25",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "size-limit": "^11.2.0",

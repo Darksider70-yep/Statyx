@@ -66,4 +66,24 @@ describe("asyncState() type safety", () => {
     })();
     expectTypeOf(summary).toBeString();
   });
+
+  test("{ signal: true } injects AbortSignal without exposing it on s.run", () => {
+    const search = asyncState(
+      async (query: string, limit: number, _signal: AbortSignal): Promise<string[]> => [
+        query,
+        String(limit),
+      ],
+      { signal: true },
+    );
+
+    const s = search.create().state;
+    if (s.status === "idle") {
+      expectTypeOf(s.run).toEqualTypeOf<(query: string, limit: number) => void>();
+      // @ts-expect-error signal is injected internally and must not be passed to run()
+      s.run("q", 10, new AbortController().signal);
+    }
+
+    // @ts-expect-error asyncState does not accept arbitrary initial state overrides
+    search.create({ status: "loading" });
+  });
 });

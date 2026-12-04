@@ -185,4 +185,47 @@ describe("asyncState() runtime", () => {
     }
     expect(inst.state.status).toBe("idle");
   });
+
+  it("aborts superseded requests and reset() when { signal: true } is enabled", async () => {
+    const signals: AbortSignal[] = [];
+    const defs = [deferred<string>(), deferred<string>()];
+    let idx = 0;
+
+    const search = asyncState(
+      (_query: string, signal: AbortSignal) => {
+        signals.push(signal);
+        const d = defs[idx++];
+        if (!d) throw new Error("unexpected call");
+        return d.promise;
+      },
+      { signal: true },
+    );
+
+    const inst = search.create();
+    if (inst.state.status === "idle") {
+      const { run } = inst.state;
+      run("first");
+      expect(signals[0]?.aborted).toBe(false);
+
+      run("second");
+      expect(signals[0]?.aborted).toBe(true);
+      expect(signals[1]?.aborted).toBe(false);
+    }
+
+    defs[1]?.resolve("result");
+    await vi.waitFor(() => expect(inst.state.status).toBe("success"));
+
+    const afterSuccess = inst.state;
+    if (afterSuccess.status === "success") {
+      expect(afterSuccess.data).toBe("result");
+      const { run, reset } = afterSuccess;
+      const third = deferred<string>();
+      defs.push(third);
+      run("third");
+      expect(signals[2]?.aborted).toBe(false);
+      reset();
+      expect(signals[2]?.aborted).toBe(true);
+      expect(inst.state.status).toBe("idle");
+    }
+  });
 });

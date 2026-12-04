@@ -153,4 +153,21 @@ describe("machine() runtime", () => {
     expect(inst.state.count).toBe(1);
     expect(inst.state.inc).toBe(firstInc);
   });
+
+  it("supports initial state override in .create(initial) and rejects unknown statuses", () => {
+    const checkout = createCheckout();
+    const inst = checkout.create({
+      status: "payment",
+      address: { street: "742 Evergreen Terrace" },
+    });
+
+    expect(inst.state.status).toBe("payment");
+    if (inst.state.status === "payment") {
+      expect(inst.state.address).toEqual({ street: "742 Evergreen Terrace" });
+      inst.state.pay({ last4: "1111" });
+    }
+    expect(inst.state.status).toBe("done");
+
+    expect(() => checkout.create({ status: "bogus" } as never)).toThrow("Unknown state: bogus");
+  });
 });

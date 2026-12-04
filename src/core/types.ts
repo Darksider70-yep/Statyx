@@ -7,8 +7,8 @@ export interface MachineInstance<TState> {
   subscribe(listener: Listener<TState>): Unsubscribe;
 }
 
-export interface Machine<TState> {
-  create(): MachineInstance<TState>;
+export interface Machine<TState, TRaw = never> {
+  create(initial?: TRaw): MachineInstance<TState>;
 }
 
 export type AnyRawState<S extends string = string> = {

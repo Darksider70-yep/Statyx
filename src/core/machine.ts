@@ -52,45 +52,67 @@ export function machine(config?: RuntimeConfig): unknown {
   }
 
   const { initial, states } = config;
-  const compiled: Record<string, CompiledState> = Object.create(null);
+  const compiled = new Map<string, CompiledState>();
 
   for (const status of Object.keys(states)) {
     const transitions = states[status];
     if (transitions) {
       const keys = Object.keys(transitions);
-      compiled[status] = {
+      compiled.set(status, {
         keys,
         fns: keys.map((key) => transitions[key]),
-      };
+      });
     }
   }
 
   return {
     create(): MachineInstance<AnyRawState> {
       const listeners = new Set<Listener<AnyRawState>>();
-      let current = buildState(initial);
+      const boundCache = new Map<string, readonly ((...args: never[]) => void)[]>();
+      let rawState = initial;
+
+      function getBound(status: string, entry: CompiledState) {
+        const bound = boundCache.get(status);
+        if (bound) return bound;
+
+        const { fns } = entry;
+        const next: ((...args: never[]) => void)[] = new Array(fns.length);
+        for (let i = 0; i < fns.length; i++) {
+          const fn = fns[i];
+          if (fn) {
+            next[i] = (...args: never[]) => {
+              if (rawState.status !== status) return;
+              rawState = fn(rawState as never, ...args);
+              current = buildState(rawState);
+              notify(listeners, current);
+            };
+          }
+        }
+
+        boundCache.set(status, next);
+        return next;
+      }
 
       function buildState(raw: AnyRawState): AnyRawState {
-        const entry = compiled[raw.status];
+        const entry = compiled.get(raw.status);
         const snapshot: Record<string, unknown> = { ...raw };
 
         if (entry) {
-          const { keys, fns } = entry;
+          const { keys } = entry;
+          const bound = getBound(raw.status, entry);
           for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const fn = fns[i];
-            if (key && fn) {
-              snapshot[key] = (...args: never[]) => {
-                if (current !== snapshot) return;
-                current = buildState(fn(raw as never, ...args));
-                notify(listeners, current);
-              };
+            const method = bound[i];
+            if (key && method) {
+              snapshot[key] = method;
             }
           }
         }
 
         return snapshot as AnyRawState;
       }
+
+      let current = buildState(initial);
 
       return {
         get state() {

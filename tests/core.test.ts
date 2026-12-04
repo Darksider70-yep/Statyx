@@ -137,4 +137,20 @@ describe("machine() runtime", () => {
     expect(inst.state.status).toBe("two");
     expect("finish" in inst.state).toBe(false);
   });
+
+  it("keeps transition method identities stable across same-status transitions", () => {
+    const m = machine({
+      initial: { status: "active", count: 0 },
+      states: {
+        active: {
+          inc: (s) => ({ status: "active" as const, count: s.count + 1 }),
+        },
+      },
+    });
+    const inst = m.create();
+    const firstInc = inst.state.inc;
+    firstInc();
+    expect(inst.state.count).toBe(1);
+    expect(inst.state.inc).toBe(firstInc);
+  });
 });

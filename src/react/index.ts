@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import type { Machine, MachineInstance } from "../core/types.js";
 
 export function useMachine<TState>(
@@ -15,9 +15,7 @@ export function useMachine<TState>(
     setEntry({ source: machineOrInstance, instance });
   }
 
-  return useSyncExternalStore(
-    instance.subscribe,
-    () => instance.state,
-    () => instance.state,
-  );
+  const getSnapshot = useCallback(() => instance.state, [instance]);
+
+  return useSyncExternalStore(instance.subscribe, getSnapshot, getSnapshot);
 }
